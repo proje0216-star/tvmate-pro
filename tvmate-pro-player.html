@@ -1819,8 +1819,10 @@
       const isMp4OrVod = /\.(mp4|mkv|avi|webm|mov)(\?|$)/i.test(lowerUrl);
       const isTsStream = /\.(ts|m3uts)(\?|$)/i.test(lowerUrl) || lowerUrl.includes("output=ts") || lowerUrl.includes("type=ts");
       const isDashStream = /\.mpd(?:$|[?#])/i.test(lowerUrl) || /(?:type|output|format)=(?:dash|mpd)/i.test(lowerUrl);
+      const isSsStream = /\.ism\/manifest(?:$|[?#])/i.test(lowerUrl) || lowerUrl.includes("output=ss");
       const isRtspStream = lowerUrl.startsWith("rtsp://");
-      const isHlsStream = !isDashStream && (lowerUrl.includes(".m3u8") || lowerUrl.includes("output=m3u8") || lowerUrl.includes("output=hls") || (!isMp4OrVod && !isTsStream && !isRtspStream));
+      const isRtmpStream = /^(?:rtmp|rtmps):\/\//i.test(url);
+      const isHlsStream = !isDashStream && !isSsStream && !isRtmpStream && (lowerUrl.includes(".m3u8") || lowerUrl.includes("output=m3u8") || lowerUrl.includes("output=hls") || (!isMp4OrVod && !isTsStream && !isRtspStream));
 
       if (channelObj) {
         state.streamKind = "live";
@@ -1831,7 +1833,7 @@
       } else {
         state.streamKind = isMp4OrVod ? "movies" : "live";
       }
-      state.streamCodecLabel = isDashStream ? "MPEG-DASH" : (isRtspStream ? "RTSP" : (isTsStream ? "MPEG-TS" : (isMp4OrVod ? "MP4 / VOD" : "HLS")));
+      state.streamCodecLabel = isDashStream ? "MPEG-DASH" : (isSsStream ? "Smooth Streaming" : (isRtspStream ? "RTSP" : (isRtmpStream ? "RTMP" : (isTsStream ? "MPEG-TS" : (isMp4OrVod ? "MP4 / VOD" : "HLS")))));
       updateFsHudInfo();
 
       const tryNativeFallback = (reasonLabel) => {
@@ -1856,9 +1858,17 @@
         } catch (e) {}
       };
 
-      if (isRtspStream && !window.TVMateNative) {
+      if (isRtmpStream) {
+        document.getElementById("nowPlayingSub").textContent = "RTMP bu hafif oynatıcıda desteklenmiyor.";
+        showToast("RTMP akışları oynatılamıyor. HTTP, HLS, DASH, MPEG-TS veya RTSP adresi kullanın.", "error");
+        return;
+      } else if (isRtspStream && !window.TVMateNative) {
         document.getElementById("nowPlayingSub").textContent = "RTSP akışları Android uygulamasında açılabilir.";
         showToast("Bu tarayıcı RTSP akışını oynatamıyor. Android TVMate uygulamasını kullanın.", "error");
+        return;
+      } else if (isSsStream && !window.TVMateNative) {
+        document.getElementById("nowPlayingSub").textContent = "Smooth Streaming akışları Android uygulamasında açılabilir.";
+        showToast("Bu akış türü Android uygulamasında destekleniyor.", "error");
         return;
       } else if (isDashStream && window.dashjs && !window.TVMateNative) {
         const dash = window.dashjs.MediaPlayer().create();
@@ -2090,7 +2100,7 @@
               const headers = JSON.parse(line.slice(9));
               Object.keys(headers || {}).forEach(key => saveStreamHeader(key, headers[key]));
             } catch (e) {}
-          } else if (!line.startsWith("#") && /^(?:https?|rtsp):\/\//i.test(line)) {
+          } else if (!line.startsWith("#") && /^(?:https?|rtsp|rtmp|rtmps):\/\//i.test(line)) {
             const url = line;
             const catAndName = ((currentMeta?.category || "") + " " + (currentMeta?.name || "")).toLowerCase();
             const isSeries = /dizi|series|sezon|bölüm|s\d{1,2}e\d{1,2}|\/series\//i.test(catAndName) || /\/series\//i.test(url);
