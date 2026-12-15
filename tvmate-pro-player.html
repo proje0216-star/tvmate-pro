@@ -3039,7 +3039,14 @@
 
       if (loadedText) {
         const label = customName || `URL Listesi (${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })})`;
-        await applyParsedPlaylist(loadedText, label);
+        try {
+          await applyParsedPlaylist(loadedText, label);
+        } catch (err) {
+          updateImportProgressUI(false);
+          playlistModal.classList.remove("open");
+          showToast("Liste kaydedildi ancak ekrana işlenirken sorun oluştu. Uygulamayı tekrar açıp yeniden deneyin.", "error");
+          console.error("TVMate playlist import failed", err);
+        }
       } else {
         updateImportProgressUI(false);
         showToast("URL indirilemedi. VPN/Proxy deneyin veya .m3u dosyası yükleyin.", "error");
@@ -3163,11 +3170,16 @@
 
     if (initialChannel) {
       playStream(initialChannel.url, initialChannel.name, "Grup: " + initialChannel.category, initialChannel);
-      if (state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
+      const nativeTv = Boolean(window.TVMateNative && window.TVMateNative.isTv && window.TVMateNative.isTv());
+      if (nativeTv && state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
         videoBox.classList.add("pseudo-fullscreen");
         setTimeout(() => {
           enterFullscreen();
         }, 250);
+      } else if (state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
+        // A stale mobile fullscreen flag can otherwise reopen over the entire touch UI.
+        state.lastLiveSession.wasFullscreen = false;
+        try { localStorage.setItem("tvmate_last_live_session", JSON.stringify(state.lastLiveSession)); } catch (e) {}
       }
     }
     setTimeout(() => {
