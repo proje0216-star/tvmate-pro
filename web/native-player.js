@@ -30,7 +30,7 @@
     if (!u) { stopNative(); return; }
     S.url = u; S.ready = false; S.err = false; S.pos = 0; S.dur = NaN; S.paused = false;
     active = true; root.classList.add("native-player"); clearBg();
-    N.load(u); lastRect = ""; sync();
+    N.load(u, JSON.stringify(v.__requestHeaders || {})); lastRect = ""; sync();
   });
   def("currentSrc", function () { return S.url; });
   def("paused", function () { return S.paused; });

@@ -26,6 +26,8 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Iterator;
+import java.util.Locale;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
@@ -48,6 +50,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.util.HashMap;
 import java.util.Map;
+import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -58,7 +61,11 @@ public class MainActivity extends AppCompatActivity {
     private PlayerView pv;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String curUrl;
-    private boolean triedAlt, lastHls, wasPlaying;
+    private static final int FORMAT_AUTO = 0, FORMAT_HLS = 1, FORMAT_DASH = 2, FORMAT_SS = 3, FORMAT_TS = 4;
+    private int[] retryFormats = new int[0];
+    private int retryIndex;
+    private boolean wasPlaying;
+    private DefaultHttpDataSource.Factory httpFactory;
     private float vol = 1f;
     private boolean muted;
 
@@ -67,7 +74,7 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface public boolean isTv() { return tv; }
         @JavascriptInterface public void setTextInput(boolean on) { textInput = on; }
         @JavascriptInterface public boolean nativePlayer() { return true; }
-        @JavascriptInterface public void load(final String u) { runOnUiThread(() -> loadUrl(u)); }
+        @JavascriptInterface public void load(final String u, final String headers) { runOnUiThread(() -> loadUrl(u, headers)); }
         @JavascriptInterface public void play() { runOnUiThread(() -> { if (player != null) player.play(); }); }
         @JavascriptInterface public void pause() { runOnUiThread(() -> { if (player != null) player.pause(); }); }
         @JavascriptInterface public void stop() { runOnUiThread(() -> stopPlayer()); }
@@ -212,7 +219,7 @@ public class MainActivity extends AppCompatActivity {
     // ---------------- Media3 ----------------
     private void ensurePlayer() {
         if (player != null) return;
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+        httpFactory = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setUserAgent("Mozilla/5.0 (Linux; Android) TVMatePro")
                 .setConnectTimeoutMs(10000).setReadTimeoutMs(20000);
@@ -220,7 +227,7 @@ public class MainActivity extends AppCompatActivity {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, rf)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(httpFactory))
                 // Keep memory and startup latency low on entry-level TV boxes.
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(10000, 30000, 1500, 3000).build())
                 .build();
@@ -229,12 +236,11 @@ public class MainActivity extends AppCompatActivity {
             @Override public void onPlaybackStateChanged(int st) { pushState(null); }
             @Override public void onIsPlayingChanged(boolean p) { pushState(null); }
             @Override public void onPlayerError(PlaybackException e) {
-                // Uzantısız akışta tahmin yanlışsa (HLS <-> TS/MP4) bir kez diğer türle dene
-                if (!triedAlt && curUrl != null
+                // Only retry parser/type failures; HTTP and decoder failures need different credentials or codecs.
+                if (retryIndex < retryFormats.length && curUrl != null
                         && (e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
                         || e.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED)) {
-                    triedAlt = true;
-                    startUrl(curUrl, !lastHls);
+                    startUrl(curUrl, retryFormats[retryIndex++]);
                     return;
                 }
                 pushState(e.getErrorCodeName());
@@ -249,17 +255,60 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void loadUrl(String u) {
+    private void loadUrl(String u, String headers) {
         ensurePlayer();
-        curUrl = u; triedAlt = false;
-        String l = u.toLowerCase();
-        startUrl(u, l.contains(".m3u8") || l.contains("output=m3u8") || l.contains("output=hls") || l.contains("type=m3u8"));
+        httpFactory.setDefaultRequestProperties(parseStreamHeaders(headers));
+        curUrl = u;
+        int format = detectFormat(u);
+        retryFormats = buildRetryFormats(format, Uri.parse(u).getScheme());
+        retryIndex = 0;
+        startUrl(u, format);
     }
 
-    private void startUrl(String u, boolean hls) {
-        lastHls = hls;
+    private Map<String, String> parseStreamHeaders(String raw) {
+        Map<String, String> result = new HashMap<>();
+        try {
+            JSONObject headers = new JSONObject(raw == null ? "{}" : raw);
+            Iterator<String> keys = headers.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                String normalized = key.trim().toLowerCase(Locale.ROOT);
+                if (normalized.equals("user-agent") || normalized.equals("referer") || normalized.equals("origin")
+                        || normalized.equals("cookie") || normalized.equals("authorization")) {
+                    String value = headers.optString(key, "").replace("\r", "").replace("\n", "").trim();
+                    if (!value.isEmpty()) result.put(key, value);
+                }
+            }
+        } catch (Exception ignored) {}
+        return result;
+    }
+
+    private int detectFormat(String u) {
+        Uri uri = Uri.parse(u);
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
+        String lower = u.toLowerCase(Locale.ROOT);
+        if ("rtsp".equalsIgnoreCase(uri.getScheme())) return FORMAT_AUTO;
+        if (path.endsWith(".m3u8") || lower.contains("output=m3u8") || lower.contains("output=hls") || lower.contains("type=m3u8")) return FORMAT_HLS;
+        if (path.endsWith(".mpd") || lower.contains("type=dash") || lower.contains("output=mpd")) return FORMAT_DASH;
+        if (lower.contains(".ism/manifest") || lower.contains("output=ss")) return FORMAT_SS;
+        if (path.endsWith(".ts") || lower.contains("output=ts") || lower.contains("type=ts")) return FORMAT_TS;
+        return FORMAT_AUTO;
+    }
+
+    private int[] buildRetryFormats(int initial, String scheme) {
+        if ("rtsp".equalsIgnoreCase(scheme)) return new int[0];
+        if (initial == FORMAT_HLS) return new int[] { FORMAT_AUTO, FORMAT_TS, FORMAT_DASH };
+        if (initial == FORMAT_DASH) return new int[] { FORMAT_AUTO, FORMAT_HLS, FORMAT_TS };
+        if (initial == FORMAT_SS) return new int[] { FORMAT_AUTO, FORMAT_HLS, FORMAT_DASH };
+        return new int[] { FORMAT_HLS, FORMAT_DASH, FORMAT_SS };
+    }
+
+    private void startUrl(String u, int format) {
         MediaItem.Builder b = new MediaItem.Builder().setUri(u);
-        if (hls) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        if (format == FORMAT_HLS) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        else if (format == FORMAT_DASH) b.setMimeType(MimeTypes.APPLICATION_MPD);
+        else if (format == FORMAT_SS) b.setMimeType(MimeTypes.APPLICATION_SS);
+        else if (format == FORMAT_TS) b.setMimeType(MimeTypes.VIDEO_MP2T);
         player.setMediaItem(b.build());
         player.prepare();
         player.play();

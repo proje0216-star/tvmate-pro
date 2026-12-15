@@ -27,6 +27,7 @@ jobs:
           p='app/src/main/assets/index.html'
           s=open(p,encoding='utf-8').read()
           s=re.sub(r'<script src="https://cdn\.jsdelivr\.net/npm/(hls|mpegts)\.js@[^"]*"></script>','',s)
+          s=re.sub(r'<script src="https://cdn\.jsdelivr\.net/npm/dashjs@[^"]*"></script>','',s)
           s=s.replace('</body>','<link rel="stylesheet" href="tv-remote.css"><script src="tv-remote.js"></script><script src="native-player.js"></script></body>')
           open(p,'w',encoding='utf-8').write(s)
           PY
@@ -56,6 +57,9 @@ jobs:
             implementation 'androidx.webkit:webkit:1.8.0'
             implementation 'androidx.media3:media3-exoplayer:1.3.1'
             implementation 'androidx.media3:media3-exoplayer-hls:1.3.1'
+            implementation 'androidx.media3:media3-exoplayer-dash:1.3.1'
+            implementation 'androidx.media3:media3-exoplayer-smoothstreaming:1.3.1'
+            implementation 'androidx.media3:media3-exoplayer-rtsp:1.3.1'
             implementation 'androidx.media3:media3-ui:1.3.1'
           }
           G
@@ -86,3 +90,4 @@ jobs:
         with:
           name: tvmate-pro-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
