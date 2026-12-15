@@ -37,6 +37,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.VideoSize;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -220,7 +221,8 @@ public class MainActivity extends AppCompatActivity {
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, rf)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
-                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 2500, 5000).build())
+                // Keep memory and startup latency low on entry-level TV boxes.
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(10000, 30000, 1500, 3000).build())
                 .build();
         pv.setPlayer(player);
         player.addListener(new Player.Listener() {
@@ -276,9 +278,20 @@ public class MainActivity extends AppCompatActivity {
         if (player == null || web == null) return;
         long dur = player.getDuration();
         VideoSize vs = player.getVideoSize();
+        long seekStart = 0L, seekEnd = Math.max(0L, player.getBufferedPosition());
+        Timeline timeline = player.getCurrentTimeline();
+        if (!timeline.isEmpty()) {
+            Timeline.Window window = new Timeline.Window();
+            timeline.getWindow(player.getCurrentMediaItemIndex(), window);
+            if (window.isSeekable && window.durationMs != C.TIME_UNSET && window.durationMs > 0) {
+                // Only expose the DVR window that the provider actually makes available.
+                seekEnd = window.durationMs;
+            }
+        }
         String j = "{\"pos\":" + player.getCurrentPosition() + ",\"dur\":" + (dur == C.TIME_UNSET ? -1 : dur)
                 + ",\"buf\":" + player.getBufferedPosition() + ",\"st\":" + player.getPlaybackState()
                 + ",\"pwr\":" + player.getPlayWhenReady() + ",\"vw\":" + vs.width + ",\"vh\":" + vs.height
+                + ",\"seekStart\":" + seekStart + ",\"seekEnd\":" + seekEnd
                 + (err != null ? ",\"err\":\"" + err + "\"" : "") + "}";
         web.evaluateJavascript("window.__np&&window.__np(" + j + ")", null);
     }
@@ -342,3 +355,4 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 }
+

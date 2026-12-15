@@ -40,3 +40,101 @@ html.is-tv .shortcut-hint { display: flex; }
 /* Native oynatıcı: video alanı şeffaf "delik" olur, altındaki Media3 görüntüsü görünür */
 html.native-player, html.native-player .np-clear { background: transparent !important; }
 html.native-player video { opacity: 0; }
+
+/* TVMate responsive refresh: safe viewport, clearer hierarchy and larger targets. */
+:root {
+  --bg-dark: #070b12;
+  --bg-panel: #101722;
+  --bg-card: #182333;
+  --accent: #4f8cff;
+  --accent-glow: rgba(79, 140, 255, .28);
+  --border: #263448;
+}
+
+body { min-width: 0; }
+header {
+  min-height: 64px;
+  padding-inline: clamp(14px, 2.2vw, 34px);
+  background: linear-gradient(180deg, #121b29 0%, #0d141e 100%);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+}
+.brand { letter-spacing: .08em; }
+.brand span { padding: 5px 10px; }
+.nav-tabs { padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: rgba(5, 10, 18, .55); }
+.tab-btn, .btn { border-radius: 10px; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+.tab-btn.active, .btn-primary { box-shadow: 0 6px 18px rgba(79, 140, 255, .2); }
+.list-item { border-radius: 10px; }
+.list-item:hover, .vod-card:hover, .fs-drawer-item:hover { background-color: rgba(79, 140, 255, .12); }
+.video-box { box-shadow: 0 14px 38px rgba(0, 0, 0, .38); }
+.stream-info-bar, .epg-section {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(17, 26, 39, .98), rgba(10, 16, 25, .98));
+  padding: clamp(12px, 1.5vw, 20px);
+}
+.catchup-controls { gap: 8px; }
+.modal-box { border: 1px solid #34445b; box-shadow: 0 24px 80px rgba(0, 0, 0, .64); }
+button, input, textarea, select { max-width: 100%; }
+img { max-width: 100%; }
+
+/* Tablet landscape: keep all three core areas usable without squeezing the player. */
+@media (min-width: 769px) and (max-width: 1120px) {
+  #liveWorkspace { grid-template-columns: minmax(150px, 20%) minmax(210px, 28%) minmax(0, 1fr) !important; }
+  .player-pane { padding: 12px; }
+  .catchup-controls .btn { padding: 7px 9px; font-size: .78rem; }
+}
+
+/* Mobile and portrait tablets: player first, then horizontal groups and channel list. */
+@media (max-width: 768px), (max-width: 900px) and (orientation: portrait) {
+  html, body { min-width: 0; width: 100%; }
+  body {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  header { gap: 8px; padding: 10px 12px; }
+  .brand { font-size: 1rem; }
+  .nav-tabs { order: 2; width: 100%; justify-content: stretch; }
+  .header-actions { order: 3; width: 100%; gap: 7px; }
+  .search-input { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .header-actions .btn { flex: 1 1 calc(50% - 7px); justify-content: center; }
+  #liveWorkspace {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+  #playerCol { order: -3; display: flex; height: auto; min-height: 0; overflow: visible; padding: 0 0 12px; gap: 10px; }
+  .video-box { position: relative; order: -2; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: none; border-radius: 0 0 14px 14px; }
+  .video-box.pseudo-fullscreen { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; z-index: 9999 !important; }
+  .stream-info-bar { order: -1; display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 0 12px; }
+  .catchup-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catchup-controls .btn { min-height: 46px; justify-content: center; white-space: normal; }
+  .epg-section { margin: 0 12px; }
+  #groupCol { order: 0; max-height: none; border: 0; background: transparent; }
+  #groupCol .col-header, #channelCol .col-header { padding-inline: 14px; }
+  #groupList { display: flex; flex: none; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 8px 12px 12px; }
+  #groupList .list-item { flex: 0 0 auto; margin: 0; }
+  #channelCol { order: 1; max-height: min(48vh, 440px); border: 0; border-top: 1px solid var(--border); }
+  #channelList { overflow: auto; overscroll-behavior: contain; }
+  #vodWorkspace { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; overflow: visible; }
+  #vodWorkspace > .column { max-height: 180px; }
+  #vodGrid { overflow: visible; }
+  .shortcut-hint { display: none !important; }
+  .toast-container { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 12px; }
+}
+
+/* TV: readable at distance, safe from overscan, with a visible remote focus target. */
+html.is-tv { font-size: clamp(17px, 1.15vw, 21px); }
+html.is-tv body { padding: 2.6vh 3vw; }
+html.is-tv .btn, html.is-tv .tab-btn, html.is-tv .list-item, html.is-tv .fs-drawer-item { min-height: 52px; }
+html.is-tv body.remote-mode :focus { outline-width: 4px; outline-offset: 4px; box-shadow: 0 0 0 8px var(--accent), 0 0 30px var(--accent-glow); }
+html.is-tv .fs-hud-wrapper { padding-bottom: max(28px, env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+

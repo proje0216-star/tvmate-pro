@@ -6,12 +6,12 @@
   var N = window.TVMateNative;
   if (!N || !N.nativePlayer) return;
   var v = videoEl, root = document.documentElement;
-  var S = { url: "", paused: true, pos: 0, dur: NaN, buf: 0, muted: false, vol: 1, st: 1, ready: false, vw: 0, vh: 0, err: false };
+  var S = { url: "", paused: true, pos: 0, dur: NaN, buf: 0, seekStart: 0, seekEnd: 0, muted: false, vol: 1, st: 1, ready: false, vw: 0, vh: 0, err: false };
   var MODES = ["fit", "fill", "zoom"], LABELS = ["Sığdır", "Doldur", "Yakınlaştır"], ai = 0, lastRect = "", active = false;
 
   function fire(t) { v.dispatchEvent(new Event(t)); }
   function def(p, g, s) { Object.defineProperty(v, p, { configurable: true, get: g, set: s || function () {} }); }
-  function range(e) { return { length: 1, start: function () { return 0; }, end: function () { return e; } }; }
+  function range(a, b) { return { length: b > a ? 1 : 0, start: function () { return a; }, end: function () { return b; } }; }
   function clearBg() { for (var e = v.parentElement; e; e = e.parentElement) e.classList.add("np-clear"); }
 
   function sync() {
@@ -38,8 +38,8 @@
   def("readyState", function () { return S.ready ? 4 : 0; });
   def("duration", function () { return S.dur; });
   def("currentTime", function () { return S.pos; }, function (t) { S.pos = t; N.seekTo(Math.round(t * 1000)); });
-  def("buffered", function () { return range(S.buf); });
-  def("seekable", function () { return range(S.dur > 0 ? S.dur : S.pos); });
+  def("buffered", function () { return range(0, S.buf); });
+  def("seekable", function () { return range(S.seekStart, S.seekEnd); });
   def("videoWidth", function () { return S.vw; });
   def("videoHeight", function () { return S.vh; });
   def("muted", function () { return S.muted; }, function (m) { S.muted = !!m; N.setMuted(S.muted); });
@@ -56,6 +56,7 @@
   window.__np = function (d) {
     var prevSt = S.st, wasPaused = S.paused;
     S.pos = d.pos / 1000; S.dur = d.dur < 0 ? NaN : d.dur / 1000; S.buf = d.buf / 1000;
+    S.seekStart = Math.max(0, (d.seekStart || 0) / 1000); S.seekEnd = Math.max(S.seekStart, (d.seekEnd || 0) / 1000);
     S.paused = !d.pwr; S.vw = d.vw || 0; S.vh = d.vh || 0; S.st = d.st;
     if (d.err && !S.err) { S.err = true; fire("error"); showToast("Oynatma hatası: " + d.err, "error"); return; }
     if (d.st === 2 && prevSt !== 2) fire("waiting");
@@ -81,3 +82,4 @@
   window.addEventListener("resize", sync);
   if (window.ResizeObserver) new ResizeObserver(sync).observe(v);
 })();
+

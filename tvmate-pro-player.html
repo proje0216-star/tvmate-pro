@@ -1603,6 +1603,10 @@
         }
       } catch (e) {}
 
+      if (!ch.catchup && !ch.catchupSource) {
+        showToast("Bu yayın sağlayıcısı geri alma veya zaman kaydırma sunmuyor.", "error");
+        return;
+      }
       const catchupUrl = buildCatchupOrTimeshiftUrl(ch, secsBack, Math.max(3600, secsBack + 600));
       const key = getChannelMemoryKey(ch);
       state.channelPlaybackMemory[key] = {
@@ -1655,7 +1659,7 @@
         }
       } catch (e) {}
 
-      if (ch) {
+      if (ch && (ch.catchup || ch.catchupSource)) {
         const key = getChannelMemoryKey(ch);
         const prev = state.channelPlaybackMemory[key] || { offsetSec: 0 };
         const nextOffset = Math.max(0, (prev.offsetSec || 0) - deltaSec);
@@ -1669,6 +1673,8 @@
         const catchupUrl = nextOffset > 0 ? buildCatchupOrTimeshiftUrl(ch, nextOffset, Math.max(3600, nextOffset + 600)) : ch.url;
         playStream(ch.url, ch.name, `Grup: ${ch.category} • Zaman kaydırma (${nextOffset} sn)`, ch, catchupUrl);
         showToast(deltaSec < 0 ? `${deltaSec} sn geri alındı` : `+${deltaSec} sn ileri alındı`, "info");
+      } else if (ch) {
+        showToast("Bu yayında yerel tampon yok ve sağlayıcı geri alma sunmuyor.", "error");
       }
     }
 
@@ -3113,3 +3119,4 @@
   </script>
 </body>
 </html>
+
