@@ -3170,14 +3170,8 @@
 
     if (initialChannel) {
       playStream(initialChannel.url, initialChannel.name, "Grup: " + initialChannel.category, initialChannel);
-      const nativeTv = Boolean(window.TVMateNative && window.TVMateNative.isTv && window.TVMateNative.isTv());
-      if (nativeTv && state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
-        videoBox.classList.add("pseudo-fullscreen");
-        setTimeout(() => {
-          enterFullscreen();
-        }, 250);
-      } else if (state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
-        // A stale mobile fullscreen flag can otherwise reopen over the entire touch UI.
+      if (state.lastLiveSession && state.lastLiveSession.wasFullscreen) {
+        // Playback always starts in the app layout; fullscreen stays a deliberate user action.
         state.lastLiveSession.wasFullscreen = false;
         try { localStorage.setItem("tvmate_last_live_session", JSON.stringify(state.lastLiveSession)); } catch (e) {}
       }

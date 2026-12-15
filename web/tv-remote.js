@@ -223,14 +223,8 @@
   window.addEventListener("load", function () {
     if (!IS_TV) return;
     setTimeout(function () {
-      /* TV opens in playback mode so the first interaction is with the remote HUD. */
-      if (state.activeTab === "live" && state.currentChannel) {
-        enterFullscreen();
-        showFsHud(6500);
-        focusEl(document.getElementById("fsPlayPauseBtn"));
-      } else {
-        focusEl(pick(document.body));
-      }
+      /* Keep startup touch and remote controls in the normal app layout. */
+      focusEl(pick(document.body));
     }, 450);
   });
 })();
