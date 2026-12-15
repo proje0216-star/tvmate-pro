@@ -283,9 +283,10 @@ public class MainActivity extends AppCompatActivity {
         if (!timeline.isEmpty()) {
             Timeline.Window window = new Timeline.Window();
             timeline.getWindow(player.getCurrentMediaItemIndex(), window);
-            if (window.isSeekable && window.durationMs != C.TIME_UNSET && window.durationMs > 0) {
+            long windowDuration = window.getDurationMs();
+            if (window.isSeekable && windowDuration != C.TIME_UNSET && windowDuration > 0) {
                 // Only expose the DVR window that the provider actually makes available.
-                seekEnd = window.durationMs;
+                seekEnd = windowDuration;
             }
         }
         String j = "{\"pos\":" + player.getCurrentPosition() + ",\"dur\":" + (dur == C.TIME_UNSET ? -1 : dur)
